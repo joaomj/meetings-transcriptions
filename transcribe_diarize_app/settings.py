@@ -21,3 +21,6 @@ class Settings(BaseSettings):
     speech_backend: str = "mlx"
     speech_model: str = "int5"
     speech_timeout_seconds: float = 3600.0
+    # Minutes-spaced retries for a rate-limited first download; see speech_cli.
+    speech_download_retries: int = 3
+    speech_download_retry_delay_seconds: float = 60.0

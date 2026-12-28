@@ -59,4 +59,5 @@ Processing resumes from valid completed work.
 | "Not starting transcription" | The machine is short of memory. Close applications, then retry; `--force` overrides the check. |
 | "Recorder not found" | `swift build -c release --package-path recorder`, or set `MEETREC_BIN`. |
 | First run is slow | Transcription weights (~1 GB) download once, then are reused. |
+| "tree listing HTTP 429" / model download failed | Hugging Face rate-limited the download. Wait a few minutes and rerun `meeting process`; the recording and finished windows are kept. Once downloaded, the cached weights are used offline. |
 | Speakers labeled wrong | MOSS assigns `[S01]`, `[S02]` per window and the pipeline stitches labels across overlaps, so one speaker can appear under two labels. Edit the labels by hand in `transcript.md`. |

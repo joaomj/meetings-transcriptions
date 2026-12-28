@@ -37,7 +37,7 @@ mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/meeting" << 'SHIM'
 #!/bin/sh
 # Meeting Recorder CLI shim: runs the `meeting` console script from the project venv.
-exec uv run --project "$HOME/projects/video-to-text" meeting "$@"
+exec uv run --project "$HOME/projects/meetings-transcriptions" meeting "$@"
 SHIM
 chmod +x "$HOME/.local/bin/meeting"
 echo "    meeting command installed at ~/.local/bin/meeting"
@@ -49,7 +49,7 @@ else
 
 # Meeting Recorder: start capturing on entering a meeting.
 # Usage: meet [--language pt] [--name "planning"] [--mic "External"]
-alias meet='uv run --project $HOME/projects/video-to-text meeting record'
+alias meet='uv run --project $HOME/projects/meetings-transcriptions meeting record'
 ALIAS
   echo "    meet alias added (restart the terminal or run 'source ~/.zshrc')"
 fi

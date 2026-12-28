@@ -10,6 +10,8 @@ Install with `brew install speech`. The first run downloads quantized weights.
 import re
 import shutil
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 from .logging_utils import logger
@@ -21,6 +23,27 @@ SEGMENT_PATTERN = re.compile(r"^\s*\[([\d.]+)s-([\d.]+)s\]\[(S\d+)\]\s*(.*)$")
 TIMESTAMP_MARKER = re.compile(r"\[\d+\.\d{2}\]")
 MIN_MAX_TOKENS = 600
 MAX_MAX_TOKENS = 12000
+# Repo ids the speech CLI resolves its short names to, per backend. Used only
+# to find an already-downloaded bundle in the CLI's cache.
+MODEL_CACHE_REPOS = {
+    ("mlx", "int5"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-MLX-5bit",
+    ("mlx", "int8"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-MLX-INT8",
+    ("coreml", "int8"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-CoreML-INT8",
+    ("coreml", "fp16"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-CoreML-FP16",
+}
+# A download failure is worth retrying minutes later: Hugging Face rate-limits
+# (HTTP 429) bursts of unauthenticated tree-listing requests, and the CLI's own
+# five rapid retries all land inside the same window. Anything else is a real
+# failure and fails at once.
+TRANSIENT_DOWNLOAD_MARKERS = (
+    "HTTP 429",
+    "HTTP 502",
+    "HTTP 503",
+    "failedToDownload",
+    "Failed to download",
+)
+DEFAULT_DOWNLOAD_RETRIES = 3
+DEFAULT_DOWNLOAD_RETRY_DELAY_SECONDS = 60.0
 
 
 class SpeechCliError(RuntimeError):
@@ -61,6 +84,58 @@ def binary(settings) -> str:
     return found
 
 
+
+def _cache_roots() -> list[Path]:
+    """Where the speech CLI stores downloaded model bundles."""
+    roots = []
+    if sys.platform == "darwin":
+        roots.append(Path.home() / "Library" / "Caches" / "qwen3-speech" / "models")
+    roots.append(Path.home() / ".cache" / "qwen3-speech" / "models")
+    return roots
+
+
+def _bundle_complete(path: Path) -> bool:
+    """True when a cached bundle looks fully downloaded, not a partial fetch."""
+    if not (path / "config.json").is_file():
+        return False
+    weights = [
+        entry
+        for entry in path.iterdir()
+        if entry.is_file()
+        and entry.suffix in {".safetensors", ".mlmodelc"}
+        and entry.stat().st_size > 0
+    ]
+    return bool(weights)
+
+
+def resolve_model(settings) -> str:
+    """Returns the --model argument, preferring an already-downloaded bundle.
+
+    Given a local directory, the speech CLI loads the weights straight from
+    disk and never contacts Hugging Face. Given the short name, it re-checks
+    the remote tree listing on every run, so a rate-limited (HTTP 429)
+    afternoon fails processing even though the weights are already here.
+    """
+    model = str(settings.speech_model)
+    if Path(model).expanduser().is_dir():
+        return model
+    repo = MODEL_CACHE_REPOS.get(((settings.speech_backend or "").lower(), model.lower()))
+    if repo is None and "/" in model:
+        repo = model
+    if repo is None:
+        return model
+    for root in _cache_roots():
+        candidate = root / repo
+        if _bundle_complete(candidate):
+            logger.info("Using cached speech model at %s", candidate)
+            return str(candidate)
+    return model
+
+
+def _is_transient_download_failure(output: str) -> bool:
+    return any(marker in output for marker in TRANSIENT_DOWNLOAD_MARKERS)
+
+
 def token_budget(duration_seconds: float) -> int:
     """Caps generated tokens for a window.
 
@@ -89,32 +164,65 @@ def transcribe(
         "--backend",
         settings.speech_backend,
         "--model",
-        settings.speech_model,
+        resolve_model(settings),
         "--max-tokens",
         str(max_tokens),
     ]
     if language:
         cmd += ["--language", language]
-    try:
-        result = subprocess.run(  # noqa: S603
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=settings.speech_timeout_seconds,
-            check=False,
+    retries = max(0, int(getattr(settings, "speech_download_retries", DEFAULT_DOWNLOAD_RETRIES)))
+    retry_delay = float(
+        getattr(
+            settings,
+            "speech_download_retry_delay_seconds",
+            DEFAULT_DOWNLOAD_RETRY_DELAY_SECONDS,
         )
-    except FileNotFoundError as exc:
-        raise SpeechCliError(f"The `speech` command could not run: {exc}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise SpeechCliError(
-            f"speech CLI exceeded {settings.speech_timeout_seconds:.0f}s on {audio.name}"
-        ) from exc
-    if result.returncode != 0:
+    )
+    result = None
+    for attempt in range(retries + 1):
+        try:
+            result = subprocess.run(  # noqa: S603
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=settings.speech_timeout_seconds,
+                check=False,
+            )
+        except FileNotFoundError as exc:
+            raise SpeechCliError(f"The `speech` command could not run: {exc}") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise SpeechCliError(
+                f"speech CLI exceeded {settings.speech_timeout_seconds:.0f}s on {audio.name}"
+            ) from exc
+        if result.returncode == 0:
+            break
+        output = (result.stderr or "") + (result.stdout or "")
+        if _is_transient_download_failure(output) and attempt < retries:
+            wait = retry_delay * 2**attempt
+            logger.warning(
+                "%s: model download failed (transient); retrying in %.0fs "
+                "(attempt %d of %d)",
+                audio.name,
+                wait,
+                attempt + 2,
+                retries + 1,
+            )
+            time.sleep(wait)
+            continue
         detail = (result.stderr or result.stdout).strip().splitlines()
+        guidance = ""
+        if _is_transient_download_failure(output):
+            guidance = (
+                " Hugging Face rate-limited the model download (HTTP 429 or a "
+                "network error). Wait a few minutes and rerun processing: the "
+                "recording is kept and finished windows are reused."
+            )
         raise SpeechCliError(
             f"speech CLI failed on {audio.name} (exit {result.returncode}): "
-            f"{detail[-1] if detail else 'no output'}"
+            f"{detail[-1] if detail else 'no output'}{guidance}"
         )
+    if result is None:  # pragma: no cover - loop only exits via break or raise
+        raise SpeechCliError(f"speech CLI produced no result for {audio.name}")
     if "Result:" not in result.stdout:
         raise SpeechCliError(
             f"speech CLI printed no transcript report for {audio.name}; "

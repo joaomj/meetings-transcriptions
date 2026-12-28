@@ -1,6 +1,6 @@
 # Meeting Recorder
 
-[![CI](https://github.com/joaomj/video-to-text/actions/workflows/ci.yml/badge.svg)](https://github.com/joaomj/video-to-text/actions/workflows/ci.yml)
+[![CI](https://github.com/joaomj/meetings-transcriptions/actions/workflows/ci.yml/badge.svg)](https://github.com/joaomj/meetings-transcriptions/actions/workflows/ci.yml)
 
 Record a meeting on your Mac (microphone plus system audio), then get a
 transcript with speaker labels. No external
@@ -84,7 +84,9 @@ wins on memory, and memory no longer grows with meeting length because each
 window is a separate process.
 
 Transcription runs through the `speech` CLI (MOSS on MLX). Its weights
-(~1 GB) download to `~/Library/Caches/qwen3-speech` on first use. Windows
+(~1 GB) download to `~/Library/Caches/qwen3-speech` on first use; after that
+the cached copy is used directly, so no network check can stall a run.
+Windows
 with no speech produce no output, which is expected and logged; a silent
 window never fails the run.
 
