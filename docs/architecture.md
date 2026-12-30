@@ -81,3 +81,7 @@ scales with window length.
 
 The weights (~1 GB, int5) download from Hugging Face on the first run and are
 reused after. Audio and transcripts never leave the Mac.
+
+TinyASR was benchmarked against this setup on real meetings and rejected
+for dropping content on the microphone track; see
+[tinyasr-benchmark.md](tinyasr-benchmark.md).
