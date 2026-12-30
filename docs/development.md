@@ -19,8 +19,8 @@ The end-to-end test fakes the `speech` CLI call. It needs no GPU, no weights, an
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
 
-- `python` (ubuntu-latest): sync, ruff, pytest.
-- `swift` (macos-15): release build of `recorder/`.
+- `check` (macos-15): sync, ruff, pytest, and the release build of
+  `recorder/`. The project is macOS-only, so CI runs on a Mac runner.
 
 ## Releases
 

@@ -9,9 +9,7 @@ The checks read the kernel's own signals: the memory pressure level, the
 reclaimable page count, and swap usage.
 """
 
-import os
 import re
-import shutil
 import subprocess
 from dataclasses import dataclass
 
@@ -53,37 +51,27 @@ class Capacity:
         )
 
 
-def _tool(name: str) -> str:
-    """Absolute path for a macOS tool, so no PATH entry can shadow it."""
-    return shutil.which(name) or f"/usr/sbin/{name}"
-
-
 def _sysctl(name: str) -> str:
+    # Absolute path, so no PATH entry can shadow the macOS tool.
     result = subprocess.run(  # noqa: S603
-        [_tool("sysctl"), "-n", name], capture_output=True, text=True, check=True
+        ["/usr/sbin/sysctl", "-n", name], capture_output=True, text=True, check=True
     )
     return result.stdout.strip()
 
 
 def _pressure_level() -> int:
-    try:
-        return int(_sysctl("kern.memorystatus_vm_pressure_level"))
-    except (OSError, ValueError, subprocess.CalledProcessError):
-        return PRESSURE_NORMAL
+    return int(_sysctl("kern.memorystatus_vm_pressure_level"))
 
 
 def _page_headroom_gb() -> float:
     """Free plus reclaimable memory, in gigabytes, from vm_stat."""
-    try:
-        result = subprocess.run(  # noqa: S603
-            [_tool("vm_stat")], capture_output=True, text=True, check=True
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return _fallback_headroom_gb()
+    result = subprocess.run(
+        ["/usr/bin/vm_stat"], capture_output=True, text=True, check=True
+    )
     text = result.stdout
     page_size_match = re.search(r"page size of (\d+) bytes", text)
     if not page_size_match:
-        return _fallback_headroom_gb()
+        raise RuntimeError("vm_stat output format changed; cannot measure memory headroom")
     page_size = int(page_size_match.group(1))
     pages = 0
     for label in ("Pages free", "Pages inactive", "Pages purgeable"):
@@ -93,26 +81,14 @@ def _page_headroom_gb() -> float:
     return pages * page_size / 1024**3
 
 
-def _fallback_headroom_gb() -> float:
-    try:
-        pages = os.sysconf("SC_AVPHYS_PAGES")
-        page_size = os.sysconf("SC_PAGE_SIZE")
-    except (ValueError, OSError):
-        return float("inf")
-    return pages * page_size / 1024**3
-
 
 def _swap_used_gb() -> float:
-    try:
-        match = re.search(r"used = ([\d.]+)M", _sysctl("vm.swapusage"))
-    except (OSError, subprocess.CalledProcessError):
-        return 0.0
+    match = re.search(r"used = ([\d.]+)M", _sysctl("vm.swapusage"))
     return float(match.group(1)) / 1024 if match else 0.0
 
 
 def measure() -> Capacity:
-    # Every probe falls back to "no evidence of pressure" when its macOS
-    # tool is unavailable, so the gate simply never blocks off a Mac.
+    # macOS-only probes, by absolute path (see _sysctl).
     return Capacity(
         pressure=_pressure_level(),
         headroom_gb=_page_headroom_gb(),

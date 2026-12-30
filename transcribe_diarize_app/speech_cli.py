@@ -10,7 +10,6 @@ Install with `brew install speech`. The first run downloads quantized weights.
 import re
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -82,12 +81,8 @@ def binary(settings) -> str:
 
 
 def _cache_roots() -> list[Path]:
-    """Where the speech CLI stores downloaded model bundles."""
-    roots = []
-    if sys.platform == "darwin":
-        roots.append(Path.home() / "Library" / "Caches" / "qwen3-speech" / "models")
-    roots.append(Path.home() / ".cache" / "qwen3-speech" / "models")
-    return roots
+    """Where the speech CLI stores downloaded model bundles (macOS cache)."""
+    return [Path.home() / "Library" / "Caches" / "qwen3-speech" / "models"]
 
 
 def _bundle_complete(path: Path) -> bool:
