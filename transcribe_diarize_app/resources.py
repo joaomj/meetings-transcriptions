@@ -6,21 +6,18 @@ at the time, so the pipeline asks the operating system first and refuses to
 start work the machine cannot afford.
 
 The checks read the kernel's own signals: the memory pressure level, the
-reclaimable page count, swap usage, and the load average.
+reclaimable page count, and swap usage.
 """
 
 import os
 import re
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass
 
 # A transcription window peaks near 1.3 GB; below this the machine is already
 # short of memory before the model is loaded.
 TRANSCRIBE_HEADROOM_GB = 2.5
-# Load average above this per CPU means the machine is already busy.
-BUSY_LOAD_PER_CPU = 1.5
 # Pressure levels reported by kern.memorystatus_vm_pressure_level.
 PRESSURE_NORMAL = 1
 PRESSURE_WARNING = 2
@@ -42,24 +39,17 @@ class Capacity:
     pressure: int
     headroom_gb: float
     swap_used_gb: float
-    load_1m: float
-    cpus: int
 
     @property
     def pressure_name(self) -> str:
         return _PRESSURE_NAMES.get(self.pressure, f"level {self.pressure}")
-
-    @property
-    def load_per_cpu(self) -> float:
-        return self.load_1m / max(self.cpus, 1)
 
     def describe(self) -> str:
         headroom = "unlimited" if self.headroom_gb == float("inf") else f"{self.headroom_gb:.1f} GB"
         return (
             f"memory pressure {self.pressure_name}, "
             f"{headroom} reclaimable, "
-            f"swap {self.swap_used_gb:.1f} GB used, "
-            f"load {self.load_1m:.1f} on {self.cpus} CPUs"
+            f"swap {self.swap_used_gb:.1f} GB used"
         )
 
 
@@ -121,18 +111,12 @@ def _swap_used_gb() -> float:
 
 
 def measure() -> Capacity:
-    load_1m = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
-    cpus = os.cpu_count() or 1
-    if sys.platform != "darwin":
-        # The signals are macOS-specific, and capturing only runs on macOS.
-        # Elsewhere the pipeline is never gated on capacity.
-        return Capacity(PRESSURE_NORMAL, float("inf"), 0.0, load_1m, cpus)
+    # Every probe falls back to "no evidence of pressure" when its macOS
+    # tool is unavailable, so the gate simply never blocks off a Mac.
     return Capacity(
         pressure=_pressure_level(),
         headroom_gb=_page_headroom_gb(),
         swap_used_gb=_swap_used_gb(),
-        load_1m=load_1m,
-        cpus=cpus,
     )
 
 
@@ -159,11 +143,3 @@ def require(need_gb: float, stage: str, force: bool = False) -> Capacity:
         )
     return capacity
 
-
-def warn_on_load(capacity: Capacity) -> None:
-    """CPU contention slows every stage; it is reported, never enforced."""
-    if capacity.load_per_cpu > BUSY_LOAD_PER_CPU and sys.stderr.isatty():
-        print(
-            f"Note: the machine is busy ({capacity.describe()}); stages will be slower.",
-            file=sys.stderr,
-        )

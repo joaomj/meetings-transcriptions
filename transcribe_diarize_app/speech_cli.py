@@ -23,14 +23,12 @@ SEGMENT_PATTERN = re.compile(r"^\s*\[([\d.]+)s-([\d.]+)s\]\[(S\d+)\]\s*(.*)$")
 TIMESTAMP_MARKER = re.compile(r"\[\d+\.\d{2}\]")
 MIN_MAX_TOKENS = 600
 MAX_MAX_TOKENS = 12000
-# Repo ids the speech CLI resolves its short names to, per backend. Used only
-# to find an already-downloaded bundle in the CLI's cache.
-MODEL_CACHE_REPOS = {
-    ("mlx", "int5"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-MLX-5bit",
-    ("mlx", "int8"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-MLX-INT8",
-    ("coreml", "int8"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-CoreML-INT8",
-    ("coreml", "fp16"): "aufklarer/MOSS-Transcribe-Diarize-0.9B-CoreML-FP16",
-}
+# The one model this project runs: MOSS-Transcribe-Diarize int5 through MLX.
+MODEL_REPO = "aufklarer/MOSS-Transcribe-Diarize-0.9B-MLX-5bit"
+TIMEOUT_SECONDS = 3600.0
+# Minutes-spaced retries for a rate-limited first download; see transcribe().
+DOWNLOAD_RETRIES = 3
+DOWNLOAD_RETRY_DELAY_SECONDS = 60.0
 # A download failure is worth retrying minutes later: Hugging Face rate-limits
 # (HTTP 429) bursts of unauthenticated tree-listing requests, and the CLI's own
 # five rapid retries all land inside the same window. Anything else is a real
@@ -106,7 +104,7 @@ def _bundle_complete(path: Path) -> bool:
     return bool(weights)
 
 
-def resolve_model(settings) -> str:
+def resolve_model() -> str:
     """Returns the --model argument, preferring an already-downloaded bundle.
 
     Given a local directory, the speech CLI loads the weights straight from
@@ -114,20 +112,12 @@ def resolve_model(settings) -> str:
     the remote tree listing on every run, so a rate-limited (HTTP 429)
     afternoon fails processing even though the weights are already here.
     """
-    model = str(settings.speech_model)
-    if Path(model).expanduser().is_dir():
-        return model
-    repo = MODEL_CACHE_REPOS.get(((settings.speech_backend or "").lower(), model.lower()))
-    if repo is None and "/" in model:
-        repo = model
-    if repo is None:
-        return model
     for root in _cache_roots():
-        candidate = root / repo
+        candidate = root / MODEL_REPO
         if _bundle_complete(candidate):
             logger.info("Using cached speech model at %s", candidate)
             return str(candidate)
-    return model
+    return "int5"
 
 
 def _is_transient_download_failure(output: str) -> bool:
@@ -158,18 +148,18 @@ def transcribe(
         "transcribe",
         str(audio),
         "--engine",
-        settings.speech_engine,
+        "moss",
         "--backend",
-        settings.speech_backend,
+        "mlx",
         "--model",
-        resolve_model(settings),
+        resolve_model(),
         "--max-tokens",
         str(max_tokens),
     ]
     if language:
         cmd += ["--language", language]
-    retries = max(0, int(settings.speech_download_retries))
-    retry_delay = float(settings.speech_download_retry_delay_seconds)
+    retries = DOWNLOAD_RETRIES
+    retry_delay = DOWNLOAD_RETRY_DELAY_SECONDS
     result = None
     for attempt in range(retries + 1):
         try:
@@ -177,14 +167,14 @@ def transcribe(
                 cmd,
                 capture_output=True,
                 text=True,
-                timeout=settings.speech_timeout_seconds,
+                timeout=TIMEOUT_SECONDS,
                 check=False,
             )
         except FileNotFoundError as exc:
             raise SpeechCliError(f"The `speech` command could not run: {exc}") from exc
         except subprocess.TimeoutExpired as exc:
             raise SpeechCliError(
-                f"speech CLI exceeded {settings.speech_timeout_seconds:.0f}s on {audio.name}"
+                f"speech CLI exceeded {TIMEOUT_SECONDS:.0f}s on {audio.name}"
             ) from exc
         if result.returncode == 0:
             break
@@ -232,6 +222,6 @@ def transcribe(
         )
         return []
     logger.info(
-        "%s: %d segments via speech (%s)", audio.name, len(segments), settings.speech_backend
+        "%s: %d segments via speech (mlx)", audio.name, len(segments)
     )
     return segments

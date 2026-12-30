@@ -20,7 +20,7 @@ from transcribe_diarize_app.resources import (
 
 def capacity(pressure: int = PRESSURE_NORMAL, headroom_gb: float = 16.0) -> Capacity:
     return Capacity(
-        pressure=pressure, headroom_gb=headroom_gb, swap_used_gb=0.0, load_1m=0.0, cpus=8
+        pressure=pressure, headroom_gb=headroom_gb, swap_used_gb=0.0
     )
 
 

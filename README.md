@@ -61,7 +61,7 @@ meeting status ~/Meetings/2026-10-19_153000
 meeting devices
 ```
 
-English is the default language. Set `MEETING_LANGUAGE=pt` to change it.
+English is the default language; use `--language pt` for Portuguese.
 
 ## Transcription
 
@@ -82,8 +82,8 @@ silent window never fails the run.
 
 ## Configuration
 
-Transcription settings (`SPEECH_MODEL` int5/int8, `SPEECH_BACKEND` mlx/coreml,
-and more): see [docs/configuration.md](docs/configuration.md).
+Settings (just the two binary paths; the model itself is fixed): see
+[docs/configuration.md](docs/configuration.md).
 
 ## Docs
 
