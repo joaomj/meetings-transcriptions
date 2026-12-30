@@ -1,31 +1,24 @@
 # Configuration
 
-All settings are environment variables (or the git-ignored `.env` in the
-project root, read from any working directory) via
-`pydantic-settings`. See `.env.example` for a template.
+Settings are environment variables (or the git-ignored `.env` in the
+project root, read from any working directory) via `pydantic-settings`.
+See the project-root env template for the two variables below.
 
-## Transcription
-
-The default engine is the `speech` CLI, which runs MOSS through MLX. It is
-installed by `install.sh`; on an existing machine install it with
-`brew install speech`. The int5 weights (~1 GB) download on first use to
-`~/Library/Caches/qwen3-speech/models/aufklarer/`. Once downloaded, the
-cached bundle is passed to the CLI as a local directory, so later runs do
-not re-check Hugging Face and cannot be stalled by its rate limiting.
+Only two settings exist, both binary path overrides:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `SPEECH_BIN` | — | Path to the `speech` binary (default: `speech` on PATH). |
-| `SPEECH_ENGINE` | `moss` | Engine passed to the CLI. |
-| `SPEECH_BACKEND` | `mlx` | CLI backend; `coreml` is the slower alternative. |
-| `SPEECH_MODEL` | `int5` | MOSS weights: `int5` or `int8`. |
-| `SPEECH_TIMEOUT_SECONDS` | `3600` | Per-window timeout. |
-| `SPEECH_DOWNLOAD_RETRIES` | `3` | Retries (60s, 120s, 240s apart) when Hugging Face rate-limits the first weights download. |
-| `SPEECH_DOWNLOAD_RETRY_DELAY_SECONDS` | `60` | First retry wait; each later retry waits twice as long. |
+| `SPEECH_BIN` | `speech` on PATH | Path to the `speech` CLI binary. |
+| `MEETREC_BIN` | release build under `recorder/.build` | Path to the recorder binary. |
 
-## Recording
+Everything else is fixed by design. Transcription always runs MOSS
+(int5 weights, MLX backend) through the `speech` CLI, installed by
+`install.sh` (`brew install speech` on an existing machine). The weights
+(~1 GB) download on first use to
+`~/Library/Caches/qwen3-speech/models/aufklarer/`; afterwards the cached
+bundle is passed to the CLI as a local directory, so later runs do not
+re-check Hugging Face and cannot be stalled by its rate limiting (a
+rate-limited first download is retried minutes apart automatically).
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `MEETING_LANGUAGE` | `en` | Spoken language (`en` or `pt`). The `--language` flag sets it per run. |
-| `MEETREC_BIN` | — | Recorder binary override. Default is the release build under `recorder/.build`. |
+Language is chosen per run with `--language en|pt` (default `en`) on
+`meeting record` and `meeting process`.

@@ -77,7 +77,7 @@ def fake_transcribe(
 
 
 def run_process(session: Session) -> tuple[object, int]:
-    options = Options(language="en", meeting_type="generic", force=True)
+    options = Options(language="en", force=True)
     transcribe_target = "transcribe_diarize_app.meeting_pipeline.speech_cli.transcribe"
     with patch(transcribe_target, side_effect=fake_transcribe) as transcribe:
         outcome = process_session(session, Settings(), options)

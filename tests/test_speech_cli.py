@@ -28,12 +28,6 @@ RATE_LIMIT_OUTPUT = (
 @dataclass
 class FakeSettings:
     speech_bin: Path | None = None
-    speech_engine: str = "moss"
-    speech_backend: str = "mlx"
-    speech_model: str = "int5"
-    speech_timeout_seconds: float = 60.0
-    speech_download_retries: int = 3
-    speech_download_retry_delay_seconds: float = 60.0
 
 
 @dataclass
@@ -66,25 +60,13 @@ class ResolveModelTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             bundle = self.make_bundle(Path(tmp))
             with patch.object(speech_cli, "_cache_roots", return_value=[Path(tmp)]):
-                self.assertEqual(resolve_model(FakeSettings()), str(bundle))
+                self.assertEqual(resolve_model(), str(bundle))
 
     def test_incomplete_bundle_falls_back_to_short_name(self) -> None:
         with TemporaryDirectory() as tmp:
             self.make_bundle(Path(tmp), complete=False)
             with patch.object(speech_cli, "_cache_roots", return_value=[Path(tmp)]):
-                self.assertEqual(resolve_model(FakeSettings()), "int5")
-
-    def test_repo_id_resolves_to_cached_bundle(self) -> None:
-        with TemporaryDirectory() as tmp:
-            bundle = self.make_bundle(Path(tmp))
-            settings = FakeSettings(speech_model="aufklarer/MOSS-Transcribe-Diarize-0.9B-MLX-5bit")
-            with patch.object(speech_cli, "_cache_roots", return_value=[Path(tmp)]):
-                self.assertEqual(resolve_model(settings), str(bundle))
-
-    def test_local_path_passes_through(self) -> None:
-        with TemporaryDirectory() as tmp:
-            settings = FakeSettings(speech_model=tmp)
-            self.assertEqual(resolve_model(settings), tmp)
+                self.assertEqual(resolve_model(), "int5")
 
 
 class TranscribeRetryTests(unittest.TestCase):

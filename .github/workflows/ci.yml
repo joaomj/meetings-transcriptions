@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  python:
-    runs-on: ubuntu-latest
+  check:
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -21,13 +21,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
+      - run: command -v ffmpeg >/dev/null || brew install ffmpeg
       - run: uv sync --frozen --group test
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: uv run ruff check .
       - run: uv run pytest tests/test_hallucinations.py tests/test_meeting_e2e.py tests/test_speech_cli.py tests/test_resources.py -q
-
-  swift:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v7
       - run: swift build -c release --package-path recorder

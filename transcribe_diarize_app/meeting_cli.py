@@ -1,8 +1,6 @@
 """`meeting` command: record a meeting, then transcribe it."""
 
 import argparse
-import json
-import os
 import signal
 import subprocess
 import sys
@@ -35,11 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--language",
             "-l",
-            default=os.environ.get("MEETING_LANGUAGE", DEFAULT_LANGUAGE),
+            default=DEFAULT_LANGUAGE,
             choices=sorted(SUPPORTED_LANGUAGES),
-            help="Spoken language (default: MEETING_LANGUAGE or en)",
+            help="Spoken language (default: en)",
         )
-        command.add_argument("--type", "-t", choices=["generic", "interview"], default="generic")
         command.add_argument(
             "--force",
             action="store_true",
@@ -144,14 +141,13 @@ def process(directory: Path, args: argparse.Namespace) -> int:
         handler.close()
         return 1
     logger.info("Machine capacity: %s", capacity.describe())
-    resources.warn_on_load(capacity)
     try:
         with processing_lock(session.directory):
             session = Session(session.directory)  # reload under the lock
             outcome = process_session(
                 session,
                 settings,
-                Options(args.language, args.type, force=args.force),
+                Options(args.language, force=args.force),
             )
     except SessionError:
         raise
@@ -192,6 +188,4 @@ def show_status(directory: Path) -> int:
         print(f"  Stage {name}: {stage.get('status')}{detail}")
     for reason in processing.get("reasons", []):
         print(f"  - {reason}")
-    if os.environ.get("MEETING_STATUS_JSON"):
-        print(json.dumps(data, indent=2))
     return 0

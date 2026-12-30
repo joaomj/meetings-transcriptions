@@ -12,7 +12,7 @@ runtime, with no per-minute cost. A 40-minute meeting transcribes in about
 
 ## Requirements
 
-Apple Silicon Mac, macOS 14.4+, and the Xcode Command Line Tools (Swift).
+Apple Silicon Mac, macOS 15+, and the Xcode Command Line Tools (Swift).
 Everything else is installed by the setup script.
 
 ## Setup
@@ -44,7 +44,8 @@ session when the machine is free:
 meeting process ~/Meetings/2026-10-19_153000
 ```
 
-Output lands in `~/Meetings/<date>/`: `transcript.md`.
+Output lands in `~/Meetings/<session>/` (default session name is the date
+and time; `--name` overrides it): `transcript.md`.
 Processing refuses to start when the machine is short of memory; see
 [docs/operations.md](docs/operations.md#machine-capacity).
 
@@ -60,7 +61,7 @@ meeting status ~/Meetings/2026-10-19_153000
 meeting devices
 ```
 
-English is the default language. Set `MEETING_LANGUAGE=pt` to change it.
+English is the default language; use `--language pt` for Portuguese.
 
 ## Transcription
 
@@ -69,36 +70,20 @@ transcribed window by window, so memory stays flat no matter how long the
 meeting runs. Speaker labels are stitched across the overlap, so a label can
 shift between windows.
 
-Measured on a Mac mini (M4, 16 GB) with the same 40-minute meeting:
-
-| Transcription approach | Time | Peak memory |
-|------------------------|------|-------------|
-| Single pass, torch (rejected) | 58.5 min | ~10 GB, swapping |
-| Five-minute windows, torch (rejected) | ~9 min | 3.4 GB |
-| Whole track, transcribe.cpp (rejected) | ~7 min | 3.6 GB |
-| Five-minute windows, MLX (`speech`) | **6.4 min** | **1.3 GB** |
-
-The first and last rows ran end to end on this meeting; the middle two are
-extrapolated from measured ten-minute slices. Only the MLX path ships. It
-wins on memory, and memory no longer grows with meeting length because each
-window is a separate process.
+Measured on a Mac mini (M4, 16 GB) with a real 40-minute meeting:
+**6.4 minutes at 1.3 GB peak**, flat regardless of meeting length because
+each window is a separate process.
 
 Transcription runs through the `speech` CLI (MOSS on MLX). Its weights
 (~1 GB) download to `~/Library/Caches/qwen3-speech` on first use; after that
 the cached copy is used directly, so no network check can stall a run.
-Windows
-with no speech produce no output, which is expected and logged; a silent
-window never fails the run.
+Windows with no speech produce no output, which is expected and logged; a
+silent window never fails the run.
 
 ## Configuration
 
-Transcription settings. Full variable reference:
+Settings (just the two binary paths; the model itself is fixed): see
 [docs/configuration.md](docs/configuration.md).
-
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `SPEECH_MODEL` | `int5` | MOSS weights: `int5` or `int8` |
-| `SPEECH_BACKEND` | `mlx` | Runtime backend; `coreml` is slower |
 
 ## Docs
 
@@ -106,6 +91,8 @@ Transcription settings. Full variable reference:
 - [docs/operations.md](docs/operations.md) — session files, outcomes, recovery, troubleshooting.
 - [docs/configuration.md](docs/configuration.md) — full environment reference.
 - [docs/development.md](docs/development.md) — checks, CI, releases.
+- [docs/tinyasr-benchmark.md](docs/tinyasr-benchmark.md) — TinyASR evaluated on
+  real meetings and rejected; why MOSS stays.
 
 ## License
 

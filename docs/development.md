@@ -2,14 +2,14 @@
 
 ## Requirements
 
-Apple Silicon Mac, macOS 14.4+, Python 3.11+, UV, FFmpeg, Swift 6 toolchain, and the `speech` CLI (`brew install speech`).
+Apple Silicon Mac, macOS 15+, Python 3.11+, UV, FFmpeg, Swift 6 toolchain, and the `speech` CLI (`brew install speech`).
 
 ## Checks
 
 ```bash
 uv sync --group test
 uv run ruff check .
-uv run pytest tests/test_hallucinations.py tests/test_meeting_e2e.py tests/test_resources.py -q
+uv run pytest tests/test_hallucinations.py tests/test_meeting_e2e.py tests/test_speech_cli.py tests/test_resources.py -q
 swift build -c release --package-path recorder
 ```
 
@@ -19,14 +19,14 @@ The end-to-end test fakes the `speech` CLI call. It needs no GPU, no weights, an
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
 
-- `python` (ubuntu-latest): sync, ruff, pytest.
-- `swift` (macos-15): release build of `recorder/`.
+- `check` (macos-15): sync, ruff, pytest, and the release build of
+  `recorder/`. The project is macOS-only, so CI runs on a Mac runner.
 
 ## Releases
 
 Releases are tag-based. Push a `v*` tag and `.github/workflows/release.yml`
-verifies the checks above, then creates the GitHub release with
-automatically generated notes (categories in `.github/release.yml`).
+runs the Python checks (ruff and pytest), then creates the GitHub release
+with automatically generated notes (categories in `.github/release.yml`).
 
 ```bash
 git tag v0.7.0

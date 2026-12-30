@@ -17,7 +17,3 @@ HALLUCINATION_PATTERNS: list[str] = [
     "it was good when",
 ]
 
-MEETING_PROMPTS: dict[str, dict[str, str]] = {
-    "interview": {"transcript_header": "Job Interview Transcript"},
-    "generic": {"transcript_header": "Meeting Transcript"},
-}

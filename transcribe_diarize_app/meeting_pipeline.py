@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import speech_cli
-from .constants import MEETING_PROMPTS, SUPPORTED_LANGUAGES
+from .constants import SUPPORTED_LANGUAGES
 from .hallucinations import is_hallucination
 from .logging_utils import format_timestamp, logger
 from .meeting_audio import (
@@ -57,7 +57,6 @@ class Outcome:
 @dataclass(frozen=True)
 class Options:
     language: str
-    meeting_type: str
     force: bool = False
 
 
@@ -87,7 +86,7 @@ def process_session(session: Session, settings: Settings, options: Options) -> O
         runner.run(
             "transcript",
             [session.path("work/segments.json")],
-            {"type": options.meeting_type},
+            {},
             [TRANSCRIPT_FILE],
             lambda: write_atomic(transcript_path, render_transcript(session, segments, options)),
         )
@@ -283,13 +282,7 @@ def transcribe_tracks(
         write_atomic(session.path(f"work/{name}-segments.json"), json.dumps(kept))
         return kept
 
-    model_config = {
-        "language": options.language,
-        # Part of the cache key: switching engines must not reuse another
-        # engine's transcript.
-        "speech_model": settings.speech_model,
-        "speech_backend": settings.speech_backend,
-    }
+    model_config = {"language": options.language}
     per_track: dict[str, list[dict[str, Any]]] = {}
     for name in evidence:
         audio = session.path(f"work/{name}-16k.wav")
@@ -374,10 +367,9 @@ def check_completeness(
 
 
 def render_transcript(session: Session, segments: list[dict[str, Any]], options: Options) -> str:
-    template = MEETING_PROMPTS.get(options.meeting_type, MEETING_PROMPTS["generic"])
     duration = session.data.get("duration_seconds", 0)
     lines = [
-        f"# {template['transcript_header']}: {session.id}",
+        f"# Meeting Transcript: {session.id}",
         "",
         f"- Recorded: {session.data.get('recording_started_at', 'unknown')}",
         f"- Duration: {format_timestamp(float(duration))}",

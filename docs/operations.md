@@ -2,7 +2,9 @@
 
 ## Session folder
 
-Each run writes to `~/Meetings/<date>/` (or `--out`/`--name`):
+Each run writes to `~/Meetings/<session>/` (or `--out`): the session folder
+name is `--name` if given, else the recording date and time
+(`YYYY-MM-DD_HHMMSS`).
 
 - `mic.wav` / `system.wav` — source recordings, never modified after capture.
 - `session.json` — manifest: sources, recording outcome, health warnings,
@@ -17,8 +19,9 @@ Each run writes to `~/Meetings/<date>/` (or `--out`/`--name`):
 A run ends as one of:
 
 - `complete` — transcript saved.
-- `degraded` — saved, but with capture warnings, missing speaker labels, or a
-  sparse transcript for the amount of active audio.
+- `degraded` — saved, but with capture warnings, a missing or silent track,
+  missing speaker labels, or a sparse transcript for the amount of active
+  audio.
 - `failed` — no usable audio or empty transcript. Recordings are kept.
 
 ## Machine capacity
@@ -55,9 +58,8 @@ Processing resumes from valid completed work.
 
 | Problem | Solution |
 |---------|----------|
-| "FFmpeg not found" | `brew install ffmpeg` (macOS) or `apt-get install ffmpeg` (Linux). |
+| "FFmpeg not found" | `brew install ffmpeg`. |
 | "Not starting transcription" | The machine is short of memory. Close applications, then retry; `--force` overrides the check. |
 | "Recorder not found" | `swift build -c release --package-path recorder`, or set `MEETREC_BIN`. |
-| First run is slow | Transcription weights (~1 GB) download once, then are reused. |
 | "tree listing HTTP 429" / model download failed | Hugging Face rate-limited the download. Wait a few minutes and rerun `meeting process`; the recording and finished windows are kept. Once downloaded, the cached weights are used offline. |
 | Speakers labeled wrong | MOSS assigns `[S01]`, `[S02]` per window and the pipeline stitches labels across overlaps, so one speaker can appear under two labels. Edit the labels by hand in `transcript.md`. |
