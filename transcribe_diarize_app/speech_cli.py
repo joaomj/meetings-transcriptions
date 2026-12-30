@@ -42,8 +42,6 @@ TRANSIENT_DOWNLOAD_MARKERS = (
     "failedToDownload",
     "Failed to download",
 )
-DEFAULT_DOWNLOAD_RETRIES = 3
-DEFAULT_DOWNLOAD_RETRY_DELAY_SECONDS = 60.0
 
 
 class SpeechCliError(RuntimeError):
@@ -170,14 +168,8 @@ def transcribe(
     ]
     if language:
         cmd += ["--language", language]
-    retries = max(0, int(getattr(settings, "speech_download_retries", DEFAULT_DOWNLOAD_RETRIES)))
-    retry_delay = float(
-        getattr(
-            settings,
-            "speech_download_retry_delay_seconds",
-            DEFAULT_DOWNLOAD_RETRY_DELAY_SECONDS,
-        )
-    )
+    retries = max(0, int(settings.speech_download_retries))
+    retry_delay = float(settings.speech_download_retry_delay_seconds)
     result = None
     for attempt in range(retries + 1):
         try:

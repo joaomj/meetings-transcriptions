@@ -54,6 +54,3 @@ max-statements = 50
 [tool.ruff.lint.mccabe]
 max-complexity = 15
 
-[tool.pyright]
-pythonVersion = "3.11"
-typeCheckingMode = "basic"

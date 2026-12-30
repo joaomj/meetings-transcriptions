@@ -11,6 +11,13 @@ class RunIdFilter(logging.Filter):
         return True
 
 
+def _formatter() -> logging.Formatter:
+    return logging.Formatter(
+        "%(asctime)s [%(levelname)s] [%(run_id)s] %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+
 def configure_logging() -> logging.Logger:
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.INFO)
@@ -18,12 +25,7 @@ def configure_logging() -> logging.Logger:
         root_logger.removeHandler(handler)
     handler = logging.StreamHandler()
     handler.addFilter(RunIdFilter())
-    handler.setFormatter(
-        logging.Formatter(
-            "%(asctime)s [%(levelname)s] [%(run_id)s] %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
-        )
-    )
+    handler.setFormatter(_formatter())
     root_logger.addHandler(handler)
     return logging.getLogger("meeting")
 
@@ -35,12 +37,7 @@ def add_file_log(path: Path) -> logging.Handler:
     """Also writes every log record to `path`, so logs outlive the terminal session."""
     handler = logging.FileHandler(path, encoding="utf-8")
     handler.addFilter(RunIdFilter())
-    handler.setFormatter(
-        logging.Formatter(
-            "%(asctime)s [%(levelname)s] [%(run_id)s] %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
-        )
-    )
+    handler.setFormatter(_formatter())
     logging.getLogger().addHandler(handler)
     return handler
 

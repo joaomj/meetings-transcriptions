@@ -50,6 +50,15 @@ def read_wav_header(path: Path) -> tuple[int, float]:
         raise RuntimeError(f"{path.name} is not a readable WAV file: {exc}") from exc
 
 
+def _ffmpeg(cmd: list[str], failure: str) -> None:
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)  # noqa: S603
+    except FileNotFoundError as exc:
+        raise RuntimeError("ffmpeg not found. Install it with `brew install ffmpeg`.") from exc
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"{failure}: {exc.stderr.strip()}") from exc
+
+
 def normalize(source: Path, destination: Path) -> None:
     """Writes a 16 kHz mono copy for the models. The source recording is never modified."""
     temporary = destination.with_name(f".{destination.name}.tmp.wav")
@@ -70,12 +79,7 @@ def normalize(source: Path, destination: Path) -> None:
         "pcm_s16le",
         str(temporary),
     ]
-    try:
-        subprocess.run(cmd, check=True, capture_output=True, text=True)  # noqa: S603
-    except FileNotFoundError as exc:
-        raise RuntimeError("ffmpeg not found. Install it with `brew install ffmpeg`.") from exc
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(f"ffmpeg failed on {source.name}: {exc.stderr.strip()}") from exc
+    _ffmpeg(cmd, f"ffmpeg failed on {source.name}")
     temporary.replace(destination)
 
 
@@ -125,12 +129,7 @@ def split_chunks(source: Path, directory: Path, name: str) -> list[Chunk]:
             "pcm_s16le",
             str(path),
         ]
-        try:
-            subprocess.run(cmd, check=True, capture_output=True, text=True)  # noqa: S603
-        except FileNotFoundError as exc:
-            raise RuntimeError("ffmpeg not found. Install it with `brew install ffmpeg`.") from exc
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError(f"ffmpeg failed to cut {source.name}: {exc.stderr.strip()}") from exc
+        _ffmpeg(cmd, f"ffmpeg failed to cut {source.name}")
         silent = measure(path).active_seconds == 0
         chunks.append(Chunk(index=index, start=start, path=path, silent=silent))
         index += 1
@@ -159,14 +158,7 @@ def apply_gain(path: Path, gain_db: float) -> None:
         "pcm_s16le",
         str(temporary),
     ]
-    try:
-        subprocess.run(cmd, check=True, capture_output=True, text=True)  # noqa: S603
-    except FileNotFoundError as exc:
-        raise RuntimeError("ffmpeg not found. Install it with `brew install ffmpeg`.") from exc
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(
-            f"ffmpeg failed to raise the level of {path.name}: {exc.stderr.strip()}"
-        ) from exc
+    _ffmpeg(cmd, f"ffmpeg failed to raise the level of {path.name}")
     temporary.replace(path)
 
 
