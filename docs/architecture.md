@@ -21,7 +21,7 @@ meeting process (Python)
     |
     Split each track into 5-minute windows with 30 s overlap
     Local MOSS transcription per window through the speech CLI (MLX)
-      frames, timestamps and speaker labels in one pass
+      segments with timestamps and speaker labels in one pass
       windows without speech produce nothing and are logged
       speaker labels stitched across the overlap
       mic track maps to "Me"
@@ -37,12 +37,13 @@ meeting process (Python)
 | Component | Purpose |
 |-----------|---------|
 | `recorder/` (Swift) | Capture plus health monitoring. Writes `mic.wav`, `system.wav`, `session.json`, `recording.log`. |
+| `meeting_cli.py` | CLI entry point: `record`, `process`, `status`, `devices`. |
 | `meeting_audio.py` | Normalizes tracks to 16 kHz mono and measures signal evidence. |
 | `speech_cli.py` | Transcription engine. Runs the `speech` CLI (MOSS through MLX) once per window and parses its report into segments. Keeps generation within a token budget derived from window length. |
 | `resources.py` | Machine capacity check before transcription. |
 | `meeting_pipeline.py` | Stage state, echo filtering, merging, completeness checks, transcript output. |
 | `session.py` | Manifest, stage keys, atomic writes, process lock. |
-| `hallucinations.py` | Noise-segment filter. Uncertain speech is marked `[inaudible]`, never invented. |
+| `hallucinations.py` | Noise filter. Segments that look like model looping (repeats, known patterns) are dropped. |
 
 ## Speaker labels
 
@@ -70,17 +71,10 @@ Measured on the reference Mac mini (M4, 16 GB) with a real 40-minute meeting:
 - Window-by-window MLX transcription: 6.4 minutes for the whole meeting, 1.3 GB peak.
 - A window with no speech: 7 to 17 seconds, then logged and skipped.
 
-Earlier revisions transcribed a whole track in one pass with torch, which
-took 58.5 minutes, peaked near 10 GB, and pushed the machine into swap. That
-path is removed; the comparison is in the README.
-
 MLX decodes greedily without a repetition guard, so a window full of noise
 makes it repeat timestamp markers until the token budget runs out. That is
 why windows yield "no words" rather than an error, and why the token budget
 scales with window length.
-
-The weights (~1 GB, int5) download from Hugging Face on the first run and are
-reused after. Audio and transcripts never leave the Mac.
 
 TinyASR was benchmarked against this setup on real meetings and rejected
 for dropping content on the microphone track; see
